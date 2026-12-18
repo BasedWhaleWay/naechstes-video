@@ -60,7 +60,8 @@ details li label{min-height:52px;padding:10px 4px}
 li small{display:block;font-size:14px;color:var(--mut)}
 li.late small{color:var(--red);font-weight:600}
 .pend{font-size:12px;color:var(--mut);font-weight:400}
-#newNote{display:block;margin-top:26px;border-top:2px solid var(--line);padding-top:14px}
+#nnBox{margin:14px 0 0;border:0}#nnBox summary{display:block;padding:12px}#nnBox summary::-webkit-details-marker{display:none}
+#newNote{display:block;margin-top:10px}
 #newNote textarea{width:100%;font:inherit;font-size:16px;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:110px;margin-top:8px}
 #newNote .btn{margin-top:8px;width:100%}
 #settings label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
@@ -121,7 +122,7 @@ const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 const cfg=()=>({cid:get("nv-cid","")||window.GOOGLE_CLIENT_ID||"",file:get("nv-file","")||window.PLANNER_FILE||"video-planner-daten.json"});
 const ISB=window.APP_MODE=="board";
-let OUT=get("nv-outbox",[]), BSRC=get("nv-bsrc",null), BT=get("nv-bticks",{}), DOFF=0, SRC=get("nv-src",null), P=null, S={t:{},extra:[]}, MODE=ISB?"board":(get("nv-mode","long")=="short"?"short":"long"), CHOICE=get("nv-choice",{long:"",short:""});
+let NNOPEN=false, OUT=get("nv-outbox",[]), BSRC=get("nv-bsrc",null), BT=get("nv-bticks",{}), DOFF=0, SRC=get("nv-src",null), P=null, S={t:{},extra:[]}, MODE=ISB?"board":(get("nv-mode","long")=="short"?"short":"long"), CHOICE=get("nv-choice",{long:"",short:""});
 
 function pickNext(projects){
   const t=today(), list=Object.values(projects||{}).filter(p=>p&&!/^(live|done|published)$/i.test(p.stage||""));
@@ -181,16 +182,16 @@ function renderBoard(){
   const span=Object.keys(B.days||{}).filter(d=>d<k).flatMap(d=>(B.days[d].notes||[]).filter(n=>n.until&&n.until>=k&&!(n.doneOn&&n.doneOn<k)));
   const known=new Set([...(B.perm||[]),...Object.values(B.days||{}).flatMap(d=>d.notes||[])].map(n=>n.id));
   const mine=OUT.filter(n=>n.day===k&&!known.has(n.id)).map(n=>({...n,pend:1}));
-  const notes=[...span,...(B.days?.[k]?.notes||[]),...mine], perm=B.perm||[], yt=plannerItems(ref);
+  const dayN=[...(B.days?.[k]?.notes||[]),...mine], notes=[...dayN.filter(n=>!n.until),...span,...dayN.filter(n=>n.until)], perm=B.perm||[], yt=plannerItems(ref);
   // Long-Term: Häkchen gelten nur für diesen Tag
   const pid=i=>"perm|"+k+"|"+i.id, pbase=i=>!!((B.permDone||{})[k]||{})[i.id];
   const sec=n=>{const it=n.items||[],P=!!n.perm,id=i=>P?pid(i):i.id,bs=i=>P?pbase(i):i.done;
-    return `<div class="sec"><h2>${esc(n.title||"Zettel")}${n.pend?' <em class="pend">vom Handy · noch nicht am PC</em>':""} <span>${it.filter(i=>bDone(id(i),bs(i))).length} / ${it.length}</span></h2>${n.text?`<div class="note">${esc(n.text)}</div>`:""}<ul>${it.map(i=>brow(id(i),i.t,bs(i))).join("")}</ul></div>`};
+    return `<div class="sec"><h2>${esc(n.title||"Zettel")}${n.pend?' <em class="pend">vom Handy · noch nicht am PC</em>':""}${n.until?` <em class="pend">gültig bis ${esc(pd(n.until).toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"numeric"}))}</em>`:""} <span>${it.filter(i=>bDone(id(i),bs(i))).length} / ${it.length}</span></h2>${n.text?`<div class="note">${esc(n.text)}</div>`:""}<ul>${it.map(i=>brow(id(i),i.t,bs(i))).join("")}</ul></div>`};
   const ytRows=yt.map(x=>{const key=x.p.id+"|"+x.what+"|"+dkey(x.d);return brow("sys:"+key,x.p.title,(B.sysDone||{})[key],`${x.what} · ${x.d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"numeric"})} · ${relD(x.diff)}${x.open?` · ${x.open} offen`:""}`,x.diff<0?"late":"")});
-  $("boardView").innerHTML=(notes.length?notes.map(sec).join(""):`<p class="note">Für diesen Tag gibt es keine Zettel.</p>`)
+  $("boardView").innerHTML=`<details id="nnBox"${NNOPEN?" open":""}><summary class="btn" style="text-align:center;list-style:none">+ Neuer Zettel</summary><form id="newNote"><input type="text" id="nnTitle" placeholder="Überschrift" autocomplete="off" aria-label="Überschrift"><textarea id="nnItems" placeholder="Aufgaben, eine pro Zeile" aria-label="Aufgaben"></textarea><button class="btn">Zettel anlegen</button></form></details>`+(notes.length?notes.map(sec).join(""):`<p class="note">Für diesen Tag gibt es keine Zettel.</p>`)
     +(perm.length?`<p class="grp">Long-Term Goal</p>`+perm.map(sec).join(""):"")
     +`<p class="grp">YouTube</p><div class="sec"><h2>Videos diese Woche</h2>${SRC?(ytRows.length?`<ul>${ytRows.join("")}</ul>`:`<p class="note">In den nächsten 7 Tagen steht nichts an.</p>`):`<p class="note">Planer-Daten noch nicht geladen.</p>`}</div>`
-    +`<form id="newNote"><h2>Neuer Zettel</h2><input type="text" id="nnTitle" placeholder="Überschrift" autocomplete="off" aria-label="Überschrift"><textarea id="nnItems" placeholder="Aufgaben, eine pro Zeile" aria-label="Aufgaben"></textarea><button class="btn">Zettel anlegen</button></form>`;
+    ;
   const all=[...notes].flatMap(n=>n.items||[]),dn=all.filter(i=>bDone(i.id,i.done)).length;
   $("left").textContent=all.length?`${dn} von ${all.length} erledigt`:"";
   $("pb").style.width=(all.length?dn/all.length*100:0)+"%";
@@ -232,7 +233,8 @@ document.addEventListener("submit",e=>{if(e.target.id!=="newNote")return;e.preve
   const t=$("nnTitle").value.trim(),items=$("nnItems").value.split("\n").map(x=>x.trim()).filter(Boolean);if(!t&&!items.length)return;
   const u=()=>Math.random().toString(36).slice(2,10);
   OUT.push({id:"h"+u(),day:dkey(addD(today(),DOFF)),title:t,items:items.map(x=>({id:u(),t:x,done:false})),text:"",created:Date.now()});
-  put("nv-outbox",OUT);render();pushOutbox();});
+  put("nv-outbox",OUT);NNOPEN=false;render();pushOutbox();});
+document.addEventListener("toggle",e=>{if(e.target.id=="nnBox")NNOPEN=e.target.open},true);
 $("add").addEventListener("submit",e=>{e.preventDefault();const v=$("newshot").value.trim();if(!v)return;
   S.extra.push({id:"u"+Date.now().toString(36),t:v});$("newshot").value="";save();render()});
 let armed=0;
