@@ -46,6 +46,12 @@ details li label{min-height:52px;padding:10px 4px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:28px}
 .hide{display:none!important}
 #empty{text-align:center;padding:30px 10px}
+.pick{display:flex;gap:8px;margin-top:14px}
+.seg{display:flex;flex:none;background:rgba(255,255,255,.22);border-radius:10px;padding:3px}
+.seg button{font:inherit;font-size:15px;font-weight:600;border:0;background:none;color:#fff;padding:8px 12px;border-radius:8px;min-height:40px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--red)}
+#vsel{flex:1;font:inherit;font-size:16px;padding:8px 10px;border:0;border-radius:10px;background:rgba(255,255,255,.22);color:#fff;min-height:46px;-webkit-appearance:none;appearance:none}
+#vsel option{color:#141414}
 #settings label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
 </style>
 </head>
@@ -55,6 +61,10 @@ details li label{min-height:52px;padding:10px 4px}
   <h1 id="title">Noch keine Daten</h1>
   <div class="meta"><span id="veh"></span><span id="up"></span><span id="left"></span></div>
   <div class="bar"><i id="pb"></i></div>
+  <div class="pick">
+    <div class="seg" role="group" aria-label="Format"><button type="button" id="mLong" aria-pressed="true">Lang</button><button type="button" id="mShort" aria-pressed="false">Short</button></div>
+    <select id="vsel" aria-label="Video wählen"></select>
+  </div>
 </header>
 <main>
   <div id="empty" class="hide">
@@ -96,7 +106,7 @@ const get=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.pars
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 const cfg=()=>({cid:get("nv-cid","")||window.GOOGLE_CLIENT_ID||"",file:get("nv-file","")||window.PLANNER_FILE||"video-planner-daten.json"});
-let SRC=get("nv-src",null), P=null, S={t:{},extra:[]};
+let SRC=get("nv-src",null), P=null, S={t:{},extra:[]}, MODE=get("nv-mode","long"), CHOICE=get("nv-choice",{long:"",short:""});
 
 function pickNext(projects){
   const t=today(), list=Object.values(projects||{}).filter(p=>p&&!/^(live|done|published)$/i.test(p.stage||""));
@@ -104,6 +114,16 @@ function pickNext(projects){
   const pool=fut.length?fut:list;
   pool.sort((a,b)=>(pd(a.upload)||8.64e15)-(pd(b.upload)||8.64e15));
   return pool[0]||null;
+}
+const pool=()=>(MODE=="short"?SRC?.shorts:SRC?.projects)||{};
+function choose(){
+  const all=pool(), id=CHOICE[MODE];
+  P=(id&&all[id])||pickNext(all);
+  S=get(LK(),{t:{},extra:[]});
+  const auto=pickNext(all), list=Object.values(all).sort((a,b)=>(pd(a.upload)||8.64e15)-(pd(b.upload)||8.64e15));
+  $("vsel").innerHTML=`<option value="">Nächstes${auto?": "+esc(auto.title):""}</option>`+list.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}${p.upload?" · "+esc(pd(p.upload)?.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})):""}${/^(live|done|published)$/i.test(p.stage||"")?" (online)":""}</option>`).join("");
+  $("vsel").value=id&&all[id]?id:"";
+  $("mLong").setAttribute("aria-pressed",MODE=="long");$("mShort").setAttribute("aria-pressed",MODE=="short");
 }
 function items(){
   if(!P)return[];
@@ -124,7 +144,7 @@ const LK=()=>"nv-ticks-"+(P?P.id:"none");
 
 function render(){
   $("empty").classList.toggle("hide",!!P);$("list").classList.toggle("hide",!P);
-  if(!P){$("title").textContent=SRC?"Kein Video geplant":"Noch keine Daten";["veh","up","left"].forEach(i=>$(i).textContent="");$("pb").style.width=0;return}
+  if(!P){$("title").textContent=SRC?(MODE=="short"?"Kein Short geplant":"Kein Video geplant"):"Noch keine Daten";["veh","up","left"].forEach(i=>$(i).textContent="");$("pb").style.width=0;return}
   $("title").textContent=P.title;$("veh").textContent=P.vehicle||"";
   const up=pd(P.upload);$("up").textContent=up?"Upload "+up.toLocaleDateString("de-DE"):"";
   const n=up?Math.round((up-today())/864e5):null;
@@ -137,13 +157,13 @@ function render(){
   $("edit").innerHTML=ed.map(row).join("");$("sumEdit").textContent="Danach: Schnitt ("+c(ed)+")";
   $("post").innerHTML=po.map(row).join("");$("sumPost").textContent="Danach: Upload ("+c(po)+")";
   const now=[...sh,...fi],nd=now.filter(isDone).length;$("pb").style.width=(now.length?nd/now.length*100:0)+"%";
-  $("kick").textContent="Nächstes Video"+(P.stage?" · "+({plan:"Planung",film:"Dreh",edit:"Schnitt",post:"Upload"}[P.stage]||P.stage):"");
+  $("kick").textContent=(CHOICE[MODE]?(MODE=="short"?"Short":"Video"):(MODE=="short"?"Nächster Short":"Nächstes Video"))+(P.stage?" · "+({plan:"Planung",film:"Dreh",edit:"Schnitt",post:"Upload"}[P.stage]||P.stage):"");
 }
 function status(msg){$("src").textContent=msg||(SRC?"Planer-Stand: "+fmt(SRC.savedAt||SRC.loadedAt)+" · geladen "+fmt(SRC.loadedAt):"")}
 function useData(json){
   const projects=json?.data?.projects||json?.projects;if(!projects)throw new Error("Datei hat nicht das Planer-Format");
-  SRC={savedAt:json.savedAt||0,loadedAt:Date.now(),projects};put("nv-src",SRC);
-  P=pickNext(projects);S=get(LK(),{t:{},extra:[]});render();status();
+  SRC={savedAt:json.savedAt||0,loadedAt:Date.now(),projects,shorts:json?.data?.shorts?.projects||json?.shorts||{}};put("nv-src",SRC);
+  choose();render();status();
 }
 function save(){put(LK(),S)}
 
@@ -195,12 +215,15 @@ async function load(){
 })();
 $("sync").addEventListener("click",load);$("login1").addEventListener("click",load);
 
+$("vsel").addEventListener("change",()=>{CHOICE[MODE]=$("vsel").value;put("nv-choice",CHOICE);choose();render()});
+const setMode=m=>{MODE=m;put("nv-mode",m);if(SRC)choose();render()};
+$("mLong").addEventListener("click",()=>setMode("long"));$("mShort").addEventListener("click",()=>setMode("short"));
 // Einstellungen
 $("cid").value=cfg().cid;$("fname").value=cfg().file;
 $("saveSet").addEventListener("click",()=>{put("nv-cid",$("cid").value.trim());put("nv-file",$("fname").value.trim());$("settings").open=false;status("Gespeichert.")});
 
 // Start: letzter Stand vom Handy, bei Netz und gültigem Token automatisch neu laden
-if(SRC){P=pickNext(SRC.projects);S=get(LK(),{t:{},extra:[]})}
+if(SRC)choose();
 render();status();
 const tok=get("nv-token",null);
 if(navigator.onLine&&tok&&tok.exp>Date.now()+60000&&!location.hash)load();

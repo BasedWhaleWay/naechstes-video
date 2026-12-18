@@ -54,4 +54,5 @@ Fertig. Ab dann beim Öffnen mit Netz „Aus Drive laden“ tippen, dann hast du
 - **Anmeldung:** Der Google-Zugang gilt jeweils eine Stunde. Danach führt „Aus Drive laden“ kurz über Google und kommt zurück, meist ohne neues Eintippen.
 - **Häkchen:** Bleiben auf dem Handy gespeichert. Speichert der PC-Planer danach neu, gilt wieder der Stand vom PC für diesen Punkt. Häkchen vom Handy landen nicht automatisch im PC-Planer.
 - **Nur lesen:** Die App kann in deinem Drive nichts ändern oder löschen.
-- **Welches Video:** das mit dem frühesten Upload-Datum ab heute, das noch nicht „live“ ist.
+- **Welches Video:** standardmäßig das mit dem frühesten Upload-Datum ab heute, das noch nicht „live“ ist. Oben im roten Kopf kannst du jedes andere Video auswählen.
+- **Lang / Short:** Der Umschalter oben wechselt zwischen Langvideos und Shorts aus dem Planer. Jeder Modus merkt sich seine eigene Auswahl.
