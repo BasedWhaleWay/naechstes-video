@@ -334,6 +334,18 @@ render();status();
 const tok=get("nv-token",null);
 if(navigator.onLine&&tok&&tok.exp>Date.now()+60000&&!location.hash)load();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js",{scope:"../"}).catch(()=>{});
+// Update-Check: holt bei Netz immer die neueste App-Version (iPhone hält sonst alte Seiten fest)
+const APP_V="9";
+(async()=>{try{
+  if(!navigator.onLine)return;
+  const r=await fetch((window.APP_MODE=="board"?"../":"")+"version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;
+  const v=String((await r.json()).v);if(v===APP_V)return;
+  if(get("nv-upd","")===v){status("Neue Version verfügbar. App bitte einmal ganz schließen und neu öffnen.");return}
+  put("nv-upd",v);
+  try{for(const g of await navigator.serviceWorker?.getRegistrations?.()||[])await g.unregister()}catch(e){}
+  try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+  location.replace(location.pathname+"?v="+v);
+}catch(e){}})();
 }
 </script>
 </body>
