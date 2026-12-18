@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nächstes Video">
+<meta name="theme-color" content="#c4161c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Nächstes Video</title>
+<style>
+:root{color-scheme:light dark;--red:#c4161c;--bg:#fff;--ink:#141414;--mut:#666;--line:#e2e2e2;--card:#f4f4f4}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--ink:#f2f2f2;--mut:#a3a3a3;--line:#2c2c2c;--card:#1e1e1e}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+header{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 18px) calc(env(safe-area-inset-right) + 18px) 20px calc(env(safe-area-inset-left) + 18px)}
+header small{display:block;font-size:14px;opacity:.85}
+h1{font-size:34px;line-height:1.05;margin:6px 0 10px;font-weight:800}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px}
+.bar{height:10px;background:rgba(255,255,255,.3);border-radius:5px;margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .25s}
+main{padding:8px calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 40px) calc(env(safe-area-inset-left) + 14px);max-width:640px;margin:auto}
+h2{font-size:20px;margin:22px 4px 8px;display:flex;justify-content:space-between;align-items:baseline}
+h2 span{font-size:14px;color:var(--mut);font-weight:400}
+.note{background:var(--card);border-radius:12px;padding:12px 14px;font-size:15px;color:var(--mut);margin-top:14px;overflow-wrap:anywhere}
+.note:empty{display:none}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+li label{flex:1;display:flex;align-items:center;gap:14px;padding:14px 4px;min-height:60px;cursor:pointer}
+li input{appearance:none;-webkit-appearance:none;flex:none;width:32px;height:32px;border:3px solid var(--mut);border-radius:8px;margin:0;display:grid;place-content:center}
+li input:checked{background:var(--red);border-color:var(--red)}
+li input:checked::after{content:"";width:9px;height:16px;border:solid #fff;border-width:0 4px 4px 0;transform:translateY(-2px) rotate(45deg)}
+li.done .t{color:var(--mut);text-decoration:line-through}
+li button{flex:none;width:44px;height:44px;border:0;background:none;color:var(--mut);font-size:22px}
+form{display:flex;gap:8px;margin:12px 0 0}
+input[type=text]{flex:1;font:inherit;font-size:16px;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.btn,form button{font:inherit;font-weight:600;padding:12px 16px;border:0;border-radius:10px;background:var(--red);color:#fff;min-height:48px}
+.btn.alt{background:var(--card);color:var(--ink)}
+details{margin-top:22px;border-top:2px solid var(--line)}
+summary{font-size:18px;font-weight:600;padding:16px 4px;min-height:48px;cursor:pointer}
+details li label{min-height:52px;padding:10px 4px}
+.st{font-size:13px;color:var(--mut);text-align:center;margin-top:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:28px}
+.hide{display:none!important}
+#empty{text-align:center;padding:30px 10px}
+#settings label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+</style>
+</head>
+<body>
+<header>
+  <small id="kick">Nächstes Video</small>
+  <h1 id="title">Noch keine Daten</h1>
+  <div class="meta"><span id="veh"></span><span id="up"></span><span id="left"></span></div>
+  <div class="bar"><i id="pb"></i></div>
+</header>
+<main>
+  <div id="empty" class="hide">
+    <p>Melde dich mit Google an. Die App holt sich dann deine Planer-Datei aus Google Drive.</p>
+    <button class="btn" id="login1" type="button">Mit Google laden</button>
+  </div>
+  <div id="list">
+    <div class="note" id="note"></div>
+    <div id="shotsBox"><h2>Shots <span id="cntS"></span></h2><ul id="shots"></ul></div>
+    <h2>Beim Filmen <span id="cnt"></span></h2>
+    <ul id="film"></ul>
+    <form id="add"><input type="text" id="newshot" placeholder="Shot hinzufügen …" autocomplete="off" aria-label="Neuer Shot"><button>+</button></form>
+    <details id="partsBox"><summary id="sumParts">Teile</summary><ul id="parts"></ul></details>
+    <details><summary id="sumEdit">Danach: Schnitt</summary><ul id="edit"></ul></details>
+    <details><summary id="sumPost">Danach: Upload</summary><ul id="post"></ul></details>
+  </div>
+  <div class="tools">
+    <button class="btn" id="sync" type="button">Aus Drive laden</button>
+    <button class="btn alt" id="reset" type="button">Häkchen zurücksetzen</button>
+  </div>
+  <div class="st" id="src"></div>
+  <details id="settings"><summary>Einstellungen</summary>
+    <label for="cid">Google OAuth-Client-ID</label>
+    <input type="text" id="cid" autocomplete="off" placeholder="…apps.googleusercontent.com">
+    <label for="fname">Dateiname in Drive</label>
+    <input type="text" id="fname" autocomplete="off">
+    <div class="tools"><button class="btn alt" id="saveSet" type="button">Speichern</button></div>
+  </details>
+</main>
+<script src="config.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=ms=>new Date(ms).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+const today=()=>{const t=new Date();t.setHours(0,0,0,0);return t};
+const pd=s=>{const[y,m,d]=String(s||"").split("-").map(Number);return y?new Date(y,m-1,d):null};
+const get=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+const cfg=()=>({cid:get("nv-cid","")||window.GOOGLE_CLIENT_ID||"",file:get("nv-file","")||window.PLANNER_FILE||"video-planner-daten.json"});
+let SRC=get("nv-src",null), P=null, S={t:{},extra:[]};
+
+function pickNext(projects){
+  const t=today(), list=Object.values(projects||{}).filter(p=>p&&!/^(live|done|published)$/i.test(p.stage||""));
+  const fut=list.filter(p=>{const d=pd(p.upload);return !d||d>=t});
+  const pool=fut.length?fut:list;
+  pool.sort((a,b)=>(pd(a.upload)||8.64e15)-(pd(b.upload)||8.64e15));
+  return pool[0]||null;
+}
+function items(){
+  if(!P)return[];
+  const sh=(P.shots||[]).map(x=>({id:x.id,t:x.t,ph:"shot",done:!!x.done}));
+  const pa=(P.parts||[]).map((x,i)=>({id:x.id||("part"+i),t:x.t||x.name||String(x),ph:"part",done:!!x.done}));
+  const tk=(P.tasks||[]).map(x=>({id:x.id,t:x.t,ph:x.ph,done:!!x.done}));
+  const ex=S.extra.map(x=>({id:x.id,t:x.t,ph:"film",done:false,mine:1}));
+  return[...sh,...tk,...ex,...pa];
+}
+// Häkchen vom Handy gelten, bis der PC-Planer danach neu speichert
+function isDone(x){const o=S.t[x.id];if(!o)return x.done;
+  if(!x.mine&&SRC&&SRC.savedAt&&o.at<SRC.savedAt)return x.done;
+  return o.v}
+function row(x){const d=isDone(x);
+  return `<li class="${d?"done":""}"><label><input type="checkbox" data-id="${esc(x.id)}" ${d?"checked":""}><span class="t">${esc(x.t)}</span></label>${x.mine?`<button type="button" data-del="${esc(x.id)}" aria-label="Löschen">×</button>`:""}</li>`}
+const c=a=>a.filter(isDone).length+" / "+a.length;
+const LK=()=>"nv-ticks-"+(P?P.id:"none");
+
+function render(){
+  $("empty").classList.toggle("hide",!!P);$("list").classList.toggle("hide",!P);
+  if(!P){$("title").textContent=SRC?"Kein Video geplant":"Noch keine Daten";["veh","up","left"].forEach(i=>$(i).textContent="");$("pb").style.width=0;return}
+  $("title").textContent=P.title;$("veh").textContent=P.vehicle||"";
+  const up=pd(P.upload);$("up").textContent=up?"Upload "+up.toLocaleDateString("de-DE"):"";
+  const n=up?Math.round((up-today())/864e5):null;
+  $("left").textContent=n==null?"":n>1?"noch "+n+" Tage":n==1?"morgen":n==0?"heute":"Upload vorbei";
+  $("note").textContent=P.notes||"";
+  const A=items(),f=p=>A.filter(x=>x.ph==p),sh=f("shot"),fi=f("film"),ed=f("edit"),po=f("post"),pa=f("part");
+  $("shotsBox").classList.toggle("hide",!sh.length);$("shots").innerHTML=sh.map(row).join("");$("cntS").textContent=c(sh);
+  $("film").innerHTML=fi.map(row).join("");$("cnt").textContent=c(fi);
+  $("partsBox").classList.toggle("hide",!pa.length);$("parts").innerHTML=pa.map(row).join("");$("sumParts").textContent="Teile ("+c(pa)+")";
+  $("edit").innerHTML=ed.map(row).join("");$("sumEdit").textContent="Danach: Schnitt ("+c(ed)+")";
+  $("post").innerHTML=po.map(row).join("");$("sumPost").textContent="Danach: Upload ("+c(po)+")";
+  const now=[...sh,...fi],nd=now.filter(isDone).length;$("pb").style.width=(now.length?nd/now.length*100:0)+"%";
+  $("kick").textContent="Nächstes Video"+(P.stage?" · "+({plan:"Planung",film:"Dreh",edit:"Schnitt",post:"Upload"}[P.stage]||P.stage):"");
+}
+function status(msg){$("src").textContent=msg||(SRC?"Planer-Stand: "+fmt(SRC.savedAt||SRC.loadedAt)+" · geladen "+fmt(SRC.loadedAt):"")}
+function useData(json){
+  const projects=json?.data?.projects||json?.projects;if(!projects)throw new Error("Datei hat nicht das Planer-Format");
+  SRC={savedAt:json.savedAt||0,loadedAt:Date.now(),projects};put("nv-src",SRC);
+  P=pickNext(projects);S=get(LK(),{t:{},extra:[]});render();status();
+}
+function save(){put(LK(),S)}
+
+document.addEventListener("change",e=>{const id=e.target.dataset?.id;if(!id)return;S.t[id]={v:e.target.checked,at:Date.now()};save();render()});
+document.addEventListener("click",e=>{const id=e.target.dataset?.del;if(!id)return;S.extra=S.extra.filter(x=>x.id!==id);delete S.t[id];save();render()});
+$("add").addEventListener("submit",e=>{e.preventDefault();const v=$("newshot").value.trim();if(!v)return;
+  S.extra.push({id:"u"+Date.now().toString(36),t:v});$("newshot").value="";save();render()});
+let armed=0;
+$("reset").addEventListener("click",()=>{if(!armed){armed=1;$("reset").textContent="Sicher? Nochmal tippen";setTimeout(()=>{armed=0;$("reset").textContent="Häkchen zurücksetzen"},3000);return}
+  armed=0;$("reset").textContent="Häkchen zurücksetzen";S.t={};save();render()});
+
+// ---------- Google Drive (nur lesen) ----------
+const SCOPE="https://www.googleapis.com/auth/drive.readonly";
+const redirect=()=>location.origin+location.pathname;
+function login(){
+  const {cid}=cfg();
+  if(!cid){$("settings").open=true;status("Bitte zuerst die Google-Client-ID in den Einstellungen eintragen.");return}
+  const st=Math.random().toString(36).slice(2);put("nv-state",st);
+  const q=new URLSearchParams({client_id:cid,redirect_uri:redirect(),response_type:"token",scope:SCOPE,state:st,include_granted_scopes:"true",prompt:get("nv-consented",false)?"none":"consent"});
+  location.href="https://accounts.google.com/o/oauth2/v2/auth?"+q;
+}
+async function load(){
+  const tok=get("nv-token",null);
+  if(!tok||tok.exp<Date.now()+60000)return login();
+  if(!navigator.onLine){status("Kein Netz. Zeige den zuletzt geladenen Stand.");return}
+  $("sync").textContent="Lädt …";
+  try{
+    const H={Authorization:"Bearer "+tok.v}, {file}=cfg();
+    const q=encodeURIComponent(`name = '${file.replace(/'/g,"\\'")}' and trashed = false`);
+    let r=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id,modifiedTime)`,{headers:H});
+    if(r.status==401){put("nv-token",null);return login()}
+    if(!r.ok)throw new Error("Drive "+r.status);
+    const f=(await r.json()).files?.[0];
+    if(!f){status(`„${file}“ nicht in Google Drive gefunden.`);return}
+    r=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`,{headers:H});
+    if(!r.ok)throw new Error("Drive "+r.status);
+    useData(await r.json());
+  }catch(e){status("Laden fehlgeschlagen ("+e.message+"). Zeige den zuletzt geladenen Stand.")}
+  finally{$("sync").textContent="Aus Drive laden"}
+}
+// Rückkehr von Google: Token aus der Adresse lesen
+(function(){
+  if(!location.hash.includes("access_token")&&!location.hash.includes("error="))return;
+  const h=new URLSearchParams(location.hash.slice(1));history.replaceState(null,"",location.pathname);
+  if(h.get("state")!==get("nv-state","")){status("Anmeldung abgelehnt (Sicherheitsprüfung).");return}
+  if(h.get("error")){ if(h.get("error")!="access_denied"&&get("nv-consented",false)){put("nv-consented",false);return login()} status("Google-Anmeldung fehlgeschlagen: "+h.get("error"));return}
+  put("nv-token",{v:h.get("access_token"),exp:Date.now()+(+h.get("expires_in")||3600)*1000});put("nv-consented",true);
+  setTimeout(load,0);
+})();
+$("sync").addEventListener("click",load);$("login1").addEventListener("click",load);
+
+// Einstellungen
+$("cid").value=cfg().cid;$("fname").value=cfg().file;
+$("saveSet").addEventListener("click",()=>{put("nv-cid",$("cid").value.trim());put("nv-file",$("fname").value.trim());$("settings").open=false;status("Gespeichert.")});
+
+// Start: letzter Stand vom Handy, bei Netz und gültigem Token automatisch neu laden
+if(SRC){P=pickNext(SRC.projects);S=get(LK(),{t:{},extra:[]})}
+render();status();
+const tok=get("nv-token",null);
+if(navigator.onLine&&tok&&tok.exp>Date.now()+60000&&!location.hash)load();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
