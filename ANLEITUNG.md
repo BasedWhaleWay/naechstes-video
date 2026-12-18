@@ -56,4 +56,6 @@ Fertig. Ab dann beim Öffnen mit Netz „Aus Drive laden“ tippen, dann hast du
 - **Nur lesen:** Die App kann in deinem Drive nichts ändern oder löschen.
 - **Welches Video:** standardmäßig das mit dem frühesten Upload-Datum ab heute, das noch nicht „live“ ist. Oben im roten Kopf kannst du jedes andere Video auswählen.
 - **Daily Board:** eigene App unter `https://basedwhaleway.github.io/naechstes-video/board/` mit gelbem Symbol. Zeigt den heutigen Tag (‹ › für andere Tage): erst die Zettel, darunter „Long-Term Goal“, ganz unten „YouTube – Videos diese Woche“. Liest `daily-board-daten.json` und die Planer-Datei aus Drive. Genauso in Safari öffnen und „Zum Home-Bildschirm“.
+- **Long-Term:** jeden Tag neu abhakbar, am nächsten Tag ist wieder alles offen (am PC und am Handy).
+- **Neuer Zettel vom Handy:** unten im Daily Board „Neuer Zettel“. Er landet in `daily-board-handy.json` in Drive; das PC-Board holt ihn über den Knopf „Handy-Zettel“ (einmal mit der Datei `G:\Meine Ablage\Daily Board\daily-board-handy.json` verbinden) und legt ihn als Zettel an.
 - **Lang / Short:** Der Umschalter oben wechselt zwischen Langvideos und Shorts aus dem Planer. Jeder Modus merkt sich seine eigene Auswahl.
