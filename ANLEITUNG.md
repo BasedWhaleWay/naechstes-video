@@ -55,4 +55,5 @@ Fertig. Ab dann beim Öffnen mit Netz „Aus Drive laden“ tippen, dann hast du
 - **Häkchen:** Bleiben auf dem Handy gespeichert. Speichert der PC-Planer danach neu, gilt wieder der Stand vom PC für diesen Punkt. Häkchen vom Handy landen nicht automatisch im PC-Planer.
 - **Nur lesen:** Die App kann in deinem Drive nichts ändern oder löschen.
 - **Welches Video:** standardmäßig das mit dem frühesten Upload-Datum ab heute, das noch nicht „live“ ist. Oben im roten Kopf kannst du jedes andere Video auswählen.
+- **Board:** Der dritte Knopf zeigt dein Daily Board für heute (mit ‹ › andere Tage): erst die Zettel des Tages, darunter „Long-Term Goal“, ganz unten „YouTube – Videos diese Woche“. Die App holt dafür `daily-board-daten.json` aus Drive.
 - **Lang / Short:** Der Umschalter oben wechselt zwischen Langvideos und Shorts aus dem Planer. Jeder Modus merkt sich seine eigene Auswahl.

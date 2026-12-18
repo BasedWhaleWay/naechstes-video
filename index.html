@@ -52,6 +52,13 @@ details li label{min-height:52px;padding:10px 4px}
 .seg button[aria-pressed=true]{background:#fff;color:var(--red)}
 #vsel{flex:1;font:inherit;font-size:16px;padding:8px 10px;border:0;border-radius:10px;background:rgba(255,255,255,.22);color:#fff;min-height:46px;-webkit-appearance:none;appearance:none}
 #vsel option{color:#141414}
+.dnav{flex:1;display:flex;gap:6px}
+.dnav button{flex:1;font:inherit;font-size:16px;font-weight:600;border:0;border-radius:10px;background:rgba(255,255,255,.22);color:#fff;min-height:46px}
+.sec{margin-top:6px}
+.sec h2{border-bottom:2px solid var(--red);padding-bottom:4px}
+.grp{font-size:13px;color:var(--mut);text-transform:none;margin:26px 4px 0;font-weight:600}
+li small{display:block;font-size:14px;color:var(--mut)}
+li.late small{color:var(--red);font-weight:600}
 #settings label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
 </style>
 </head>
@@ -62,8 +69,9 @@ details li label{min-height:52px;padding:10px 4px}
   <div class="meta"><span id="veh"></span><span id="up"></span><span id="left"></span></div>
   <div class="bar"><i id="pb"></i></div>
   <div class="pick">
-    <div class="seg" role="group" aria-label="Format"><button type="button" id="mLong" aria-pressed="true">Lang</button><button type="button" id="mShort" aria-pressed="false">Short</button></div>
+    <div class="seg" role="group" aria-label="Format"><button type="button" id="mLong" aria-pressed="true">Lang</button><button type="button" id="mShort" aria-pressed="false">Short</button><button type="button" id="mBoard" aria-pressed="false">Board</button></div>
     <select id="vsel" aria-label="Video wählen"></select>
+    <div id="dnav" class="dnav hide"><button type="button" id="dPrev" aria-label="Vorheriger Tag">‹</button><button type="button" id="dToday">Heute</button><button type="button" id="dNext" aria-label="Nächster Tag">›</button></div>
   </div>
 </header>
 <main>
@@ -81,6 +89,7 @@ details li label{min-height:52px;padding:10px 4px}
     <details><summary id="sumEdit">Danach: Schnitt</summary><ul id="edit"></ul></details>
     <details><summary id="sumPost">Danach: Upload</summary><ul id="post"></ul></details>
   </div>
+  <div id="boardView" class="hide"></div>
   <div class="tools">
     <button class="btn" id="sync" type="button">Aus Drive laden</button>
     <button class="btn alt" id="reset" type="button">Häkchen zurücksetzen</button>
@@ -106,7 +115,7 @@ const get=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.pars
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 const cfg=()=>({cid:get("nv-cid","")||window.GOOGLE_CLIENT_ID||"",file:get("nv-file","")||window.PLANNER_FILE||"video-planner-daten.json"});
-let SRC=get("nv-src",null), P=null, S={t:{},extra:[]}, MODE=get("nv-mode","long"), CHOICE=get("nv-choice",{long:"",short:""});
+let BSRC=get("nv-bsrc",null), BT=get("nv-bticks",{}), DOFF=0, SRC=get("nv-src",null), P=null, S={t:{},extra:[]}, MODE=get("nv-mode","long"), CHOICE=get("nv-choice",{long:"",short:""});
 
 function pickNext(projects){
   const t=today(), list=Object.values(projects||{}).filter(p=>p&&!/^(live|done|published)$/i.test(p.stage||""));
@@ -123,7 +132,6 @@ function choose(){
   const auto=pickNext(all), list=Object.values(all).sort((a,b)=>(pd(a.upload)||8.64e15)-(pd(b.upload)||8.64e15));
   $("vsel").innerHTML=`<option value="">Nächstes${auto?": "+esc(auto.title):""}</option>`+list.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}${p.upload?" · "+esc(pd(p.upload)?.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})):""}${/^(live|done|published)$/i.test(p.stage||"")?" (online)":""}</option>`).join("");
   $("vsel").value=id&&all[id]?id:"";
-  $("mLong").setAttribute("aria-pressed",MODE=="long");$("mShort").setAttribute("aria-pressed",MODE=="short");
 }
 function items(){
   if(!P)return[];
@@ -142,7 +150,45 @@ function row(x){const d=isDone(x);
 const c=a=>a.filter(isDone).length+" / "+a.length;
 const LK=()=>"nv-ticks-"+(P?P.id:"none");
 
+// ---------- Daily Board ----------
+const dkey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+function bDone(id,base){const o=BT[id];if(!o)return !!base;if(BSRC&&BSRC.savedAt&&o.at<BSRC.savedAt)return !!base;return o.v}
+function brow(id,t,base,sub,cls){const d=bDone(id,base);
+  return `<li class="${d?"done":""} ${cls||""}"><label><input type="checkbox" data-bid="${esc(id)}" data-base="${base?1:0}" ${d?"checked":""}><span class="t">${esc(t)}${sub?`<small>${esc(sub)}</small>`:""}</span></label></li>`}
+const PH=[["film","Filmen",14],["edit","Schnitt",7],["post","Thumbnail & Upload",3]];
+function plannerItems(ref){
+  const out=[];if(!SRC)return out;
+  for(const p of Object.values(SRC.projects||{})){if(!p||p.stage==="live"||!p.upload)continue;const u=pd(p.upload);
+    for(const [k,n,o] of PH){const open=(p.tasks||[]).filter(x=>x.ph===k&&!x.done).length;if(!open)continue;const d=addD(u,-o),diff=Math.round((d-ref)/864e5);if(diff<=7)out.push({p,what:n+" fällig",d,diff,open})}
+    const diff=Math.round((u-ref)/864e5);if(p.stage!=="sched"&&diff>=0&&diff<=7)out.push({p,what:"Upload",d:u,diff,open:0})}
+  return out.sort((a,b)=>a.diff-b.diff);
+}
+const relD=n=>n===0?"heute":n===1?"morgen":n===-1?"seit gestern überfällig":n<0?`${-n} Tage überfällig`:`in ${n} Tagen`;
+function renderBoard(){
+  const ref=addD(today(),DOFF),k=dkey(ref),B=BSRC?.data;
+  $("empty").classList.toggle("hide",!!B);$("list").classList.add("hide");$("boardView").classList.toggle("hide",!B);
+  $("kick").textContent="Daily Board";
+  $("title").textContent=ref.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
+  ["veh","up"].forEach(i=>$(i).textContent="");
+  if(!B){$("left").textContent="";$("pb").style.width=0;return}
+  const span=Object.keys(B.days||{}).filter(d=>d<k).flatMap(d=>(B.days[d].notes||[]).filter(n=>n.until&&n.until>=k&&!(n.doneOn&&n.doneOn<k)));
+  const notes=[...span,...(B.days?.[k]?.notes||[])], perm=B.perm||[], yt=plannerItems(ref);
+  const sec=n=>{const it=n.items||[];return `<div class="sec"><h2>${esc(n.title||"Zettel")} <span>${it.filter(i=>bDone(i.id,i.done)).length} / ${it.length}</span></h2>${n.text?`<div class="note">${esc(n.text)}</div>`:""}<ul>${it.map(i=>brow(i.id,i.t,i.done)).join("")}</ul></div>`};
+  const ytRows=yt.map(x=>{const key=x.p.id+"|"+x.what+"|"+dkey(x.d);return brow("sys:"+key,x.p.title,(B.sysDone||{})[key],`${x.what} · ${x.d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"numeric"})} · ${relD(x.diff)}${x.open?` · ${x.open} offen`:""}`,x.diff<0?"late":"")});
+  $("boardView").innerHTML=(notes.length?notes.map(sec).join(""):`<p class="note">Für diesen Tag gibt es keine Zettel.</p>`)
+    +(perm.length?`<p class="grp">Long-Term Goal</p>`+perm.map(sec).join(""):"")
+    +`<p class="grp">YouTube</p><div class="sec"><h2>Videos diese Woche</h2>${SRC?(ytRows.length?`<ul>${ytRows.join("")}</ul>`:`<p class="note">In den nächsten 7 Tagen steht nichts an.</p>`):`<p class="note">Planer-Daten noch nicht geladen.</p>`}</div>`;
+  const all=[...notes].flatMap(n=>n.items||[]),dn=all.filter(i=>bDone(i.id,i.done)).length;
+  $("left").textContent=all.length?`${dn} von ${all.length} erledigt`:"";
+  $("pb").style.width=(all.length?dn/all.length*100:0)+"%";
+}
 function render(){
+  const isB=MODE=="board";
+  $("vsel").classList.toggle("hide",isB);$("dnav").classList.toggle("hide",!isB);
+  ["mLong","mShort","mBoard"].forEach(i=>$(i).setAttribute("aria-pressed",i=={long:"mLong",short:"mShort",board:"mBoard"}[MODE]));
+  if(isB)return renderBoard();
+  $("boardView").classList.add("hide");
   $("empty").classList.toggle("hide",!!P);$("list").classList.toggle("hide",!P);
   if(!P){$("title").textContent=SRC?(MODE=="short"?"Kein Short geplant":"Kein Video geplant"):"Noch keine Daten";["veh","up","left"].forEach(i=>$(i).textContent="");$("pb").style.width=0;return}
   $("title").textContent=P.title;$("veh").textContent=P.vehicle||"";
@@ -159,7 +205,7 @@ function render(){
   const now=[...sh,...fi],nd=now.filter(isDone).length;$("pb").style.width=(now.length?nd/now.length*100:0)+"%";
   $("kick").textContent=(CHOICE[MODE]?(MODE=="short"?"Short":"Video"):(MODE=="short"?"Nächster Short":"Nächstes Video"))+(P.stage?" · "+({plan:"Planung",film:"Dreh",edit:"Schnitt",post:"Upload"}[P.stage]||P.stage):"");
 }
-function status(msg){$("src").textContent=msg||(SRC?"Planer-Stand: "+fmt(SRC.savedAt||SRC.loadedAt)+" · geladen "+fmt(SRC.loadedAt):"")}
+function status(msg){$("src").textContent=msg||[SRC?"Planer: "+fmt(SRC.savedAt||SRC.loadedAt):"",BSRC?"Board: "+fmt(BSRC.savedAt||BSRC.loadedAt):"",(SRC||BSRC)?"geladen "+fmt((SRC||BSRC).loadedAt):""].filter(Boolean).join(" · ")}
 function useData(json){
   const projects=json?.data?.projects||json?.projects;if(!projects)throw new Error("Datei hat nicht das Planer-Format");
   SRC={savedAt:json.savedAt||0,loadedAt:Date.now(),projects,shorts:json?.data?.shorts?.projects||json?.shorts||{}};put("nv-src",SRC);
@@ -167,15 +213,17 @@ function useData(json){
 }
 function save(){put(LK(),S)}
 
-document.addEventListener("change",e=>{const id=e.target.dataset?.id;if(!id)return;S.t[id]={v:e.target.checked,at:Date.now()};save();render()});
+document.addEventListener("change",e=>{const bid=e.target.dataset?.bid;if(bid){BT[bid]={v:e.target.checked,at:Date.now()};put("nv-bticks",BT);render();return}
+  const id=e.target.dataset?.id;if(!id)return;S.t[id]={v:e.target.checked,at:Date.now()};save();render()});
 document.addEventListener("click",e=>{const id=e.target.dataset?.del;if(!id)return;S.extra=S.extra.filter(x=>x.id!==id);delete S.t[id];save();render()});
 $("add").addEventListener("submit",e=>{e.preventDefault();const v=$("newshot").value.trim();if(!v)return;
   S.extra.push({id:"u"+Date.now().toString(36),t:v});$("newshot").value="";save();render()});
 let armed=0;
 $("reset").addEventListener("click",()=>{if(!armed){armed=1;$("reset").textContent="Sicher? Nochmal tippen";setTimeout(()=>{armed=0;$("reset").textContent="Häkchen zurücksetzen"},3000);return}
-  armed=0;$("reset").textContent="Häkchen zurücksetzen";S.t={};save();render()});
+  armed=0;$("reset").textContent="Häkchen zurücksetzen";if(MODE=="board"){BT={};put("nv-bticks",BT)}else{S.t={};save()}render()});
 
 // ---------- Google Drive (nur lesen) ----------
+const BOARD_FILE=window.BOARD_FILE||"daily-board-daten.json";
 const SCOPE="https://www.googleapis.com/auth/drive.readonly";
 const redirect=()=>location.origin+location.pathname;
 function login(){
@@ -192,21 +240,24 @@ async function load(){
   $("sync").textContent="Lädt …";
   try{
     const H={Authorization:"Bearer "+tok.v}, {file}=cfg();
-    const q=encodeURIComponent(`name = '${file.replace(/'/g,"\\'")}' and trashed = false`);
-    let r=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=3&fields=files(id,modifiedTime)`,{headers:H});
-    if(r.status==401){put("nv-token",null);return login()}
-    if(!r.ok)throw new Error("Drive "+r.status);
-    const fs=(await r.json()).files||[];
-    if(!fs.length){status(`„${file}“ nicht in Google Drive gefunden.`);return}
-    // Gleichnamige Backups möglich: die Datei mit dem neuesten Planer-Speicherstand nehmen
-    let best=null;
-    for(const f of fs){
-      const x=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`,{headers:H});
-      if(!x.ok)continue;
-      try{const j=await x.json();if(!best||(j.savedAt||0)>(best.savedAt||0))best=j}catch(e){}
-    }
-    if(!best)throw new Error("Datei nicht lesbar");
-    useData(best);
+    // Gleichnamige Backups möglich: die Datei mit dem neuesten Speicherstand nehmen
+    const newest=async name=>{
+      const q=encodeURIComponent(`name = '${name.replace(/'/g,"\\'")}' and trashed = false`);
+      const r=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&pageSize=3&fields=files(id,modifiedTime)`,{headers:H});
+      if(r.status==401){const e=new Error("auth");e.auth=1;throw e}
+      if(!r.ok)throw new Error("Drive "+r.status);
+      let best=null;
+      for(const f of (await r.json()).files||[]){
+        const x=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`,{headers:H});
+        if(!x.ok)continue;
+        try{const j=await x.json();if(!best||(j.savedAt||0)>(best.savedAt||0))best=j}catch(e){}
+      }
+      return best;
+    };
+    let plan,board;
+    try{[plan,board]=await Promise.all([newest(file),newest(BOARD_FILE)])}catch(e){if(e.auth){put("nv-token",null);return login()}throw e}
+    if(board?.data){BSRC={savedAt:board.savedAt||0,loadedAt:Date.now(),data:board.data};put("nv-bsrc",BSRC)}
+    if(plan)useData(plan);else{render();status(`„${file}“ nicht in Google Drive gefunden.`)}
   }catch(e){status("Laden fehlgeschlagen ("+e.message+"). Zeige den zuletzt geladenen Stand.")}
   finally{$("sync").textContent="Aus Drive laden"}
 }
@@ -222,7 +273,9 @@ async function load(){
 $("sync").addEventListener("click",load);$("login1").addEventListener("click",load);
 
 $("vsel").addEventListener("change",()=>{CHOICE[MODE]=$("vsel").value;put("nv-choice",CHOICE);choose();render()});
-const setMode=m=>{MODE=m;put("nv-mode",m);if(SRC)choose();render()};
+const setMode=m=>{MODE=m;put("nv-mode",m);if(SRC&&m!="board")choose();render()};
+$("mBoard").addEventListener("click",()=>setMode("board"));
+$("dPrev").addEventListener("click",()=>{DOFF--;render()});$("dNext").addEventListener("click",()=>{DOFF++;render()});$("dToday").addEventListener("click",()=>{DOFF=0;render()});
 $("mLong").addEventListener("click",()=>setMode("long"));$("mShort").addEventListener("click",()=>setMode("short"));
 // Einstellungen
 $("cid").value=cfg().cid;$("fname").value=cfg().file;
