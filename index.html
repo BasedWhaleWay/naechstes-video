@@ -104,6 +104,7 @@ li.late small{color:var(--red);font-weight:600}
   </details>
 </main>
 <script src="config.js"></script>
+<script>window.APP_MODE=window.APP_MODE||"video"</script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -115,7 +116,8 @@ const get=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.pars
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 const cfg=()=>({cid:get("nv-cid","")||window.GOOGLE_CLIENT_ID||"",file:get("nv-file","")||window.PLANNER_FILE||"video-planner-daten.json"});
-let BSRC=get("nv-bsrc",null), BT=get("nv-bticks",{}), DOFF=0, SRC=get("nv-src",null), P=null, S={t:{},extra:[]}, MODE=get("nv-mode","long"), CHOICE=get("nv-choice",{long:"",short:""});
+const ISB=window.APP_MODE=="board";
+let BSRC=get("nv-bsrc",null), BT=get("nv-bticks",{}), DOFF=0, SRC=get("nv-src",null), P=null, S={t:{},extra:[]}, MODE=ISB?"board":(get("nv-mode","long")=="short"?"short":"long"), CHOICE=get("nv-choice",{long:"",short:""});
 
 function pickNext(projects){
   const t=today(), list=Object.values(projects||{}).filter(p=>p&&!/^(live|done|published)$/i.test(p.stage||""));
@@ -225,7 +227,7 @@ $("reset").addEventListener("click",()=>{if(!armed){armed=1;$("reset").textConte
 // ---------- Google Drive (nur lesen) ----------
 const BOARD_FILE=window.BOARD_FILE||"daily-board-daten.json";
 const SCOPE="https://www.googleapis.com/auth/drive.readonly";
-const redirect=()=>location.origin+location.pathname;
+const redirect=()=>location.origin+location.pathname.replace(/index\.html$/,"");
 function login(){
   const {cid}=cfg();
   if(!cid){$("settings").open=true;status("Bitte zuerst die Google-Client-ID in den Einstellungen eintragen.");return}
@@ -273,6 +275,7 @@ async function load(){
 $("sync").addEventListener("click",load);$("login1").addEventListener("click",load);
 
 $("vsel").addEventListener("change",()=>{CHOICE[MODE]=$("vsel").value;put("nv-choice",CHOICE);choose();render()});
+if(ISB)$("mLong").parentElement.classList.add("hide");else $("mBoard").classList.add("hide");
 const setMode=m=>{MODE=m;put("nv-mode",m);if(SRC&&m!="board")choose();render()};
 $("mBoard").addEventListener("click",()=>setMode("board"));
 $("dPrev").addEventListener("click",()=>{DOFF--;render()});$("dNext").addEventListener("click",()=>{DOFF++;render()});$("dToday").addEventListener("click",()=>{DOFF=0;render()});

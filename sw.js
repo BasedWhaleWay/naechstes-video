@@ -1,6 +1,6 @@
 // Offline-Cache: App-Dateien werden gespeichert, damit die App in der Garage ohne Netz startet.
-const C = "naechstes-video-v5";
-const FILES = ["./", "./index.html", "./config.js", "./manifest.webmanifest", "./icon-180.png", "./icon-512.png"];
+const C = "naechstes-video-v6";
+const FILES = ["./", "./index.html", "./config.js", "./manifest.webmanifest", "./icon-180.png", "./icon-512.png", "./board/", "./board/index.html", "./board/manifest.webmanifest", "./board/icon-180.png", "./board/icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
